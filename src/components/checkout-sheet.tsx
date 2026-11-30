@@ -1,6 +1,6 @@
 import { Image } from "expo-image";
 import { SymbolView } from "expo-symbols";
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import { Text } from "@/components/text";
 
@@ -76,10 +76,18 @@ export function CheckoutSheet({
   // TODO: default to the first saved card once card payments work.
   const [method, setMethod] = useState<PaymentMethod>("wallet");
   const [saveCard, setSaveCard] = useState(true);
+  // Proceed asks "Do you want to buy this voucher?" before paying.
+  const [confirming, setConfirming] = useState(false);
 
-  useEffect(() => {
-    if (visible) setMethod("wallet");
-  }, [visible]);
+  // Start over each time the sheet opens.
+  const [wasVisible, setWasVisible] = useState(visible);
+  if (visible !== wasVisible) {
+    setWasVisible(visible);
+    if (visible) {
+      setMethod("wallet");
+      setConfirming(false);
+    }
+  }
 
   const total = unitPrice * quantity;
   const insufficient =
@@ -88,6 +96,85 @@ export function CheckoutSheet({
     insufficient ||
     processing ||
     (method === "wallet" && balance === undefined);
+
+  const card = cards.data?.find((c) => c.id === method);
+  const methodLabel = card
+    ? `${card.label} **** ${card.last4}`
+    : method === "wallet"
+      ? "My Wallet"
+      : (PROVIDERS.find((p) => p.id === method)?.label ?? method);
+
+  if (confirming) {
+    return (
+      <BottomSheet
+        visible={visible}
+        onClose={onClose}
+        onDismiss={onDismiss}
+        title="Confirm purchase"
+        footer={
+          <View style={styles.confirmButtons}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{
+                disabled: !!processing,
+                busy: !!processing,
+              }}
+              disabled={!!processing}
+              onPress={() => onProceed?.(method, { saveCard })}
+              style={({ pressed }) => [
+                styles.proceed,
+                { backgroundColor: theme.brand },
+                pressed && styles.pressed,
+              ]}
+            >
+              {processing ? (
+                <ActivityIndicator color={theme.onBrand} />
+              ) : (
+                <Text style={[styles.proceedText, { color: theme.onBrand }]}>
+                  Yes, buy
+                </Text>
+              )}
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              disabled={!!processing}
+              onPress={() => setConfirming(false)}
+              style={({ pressed }) => [
+                styles.proceed,
+                { backgroundColor: theme.greyButton },
+                processing && styles.disabled,
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text style={[styles.proceedText, { color: theme.text }]}>
+                Cancel
+              </Text>
+            </Pressable>
+          </View>
+        }
+      >
+        <View style={styles.content}>
+          <Text style={[styles.question, { color: theme.text }]}>
+            Do you want to buy this voucher?
+          </Text>
+          <View style={[styles.summary, { backgroundColor: theme.card }]}>
+            <SummaryRow label="Voucher" value={itemName} />
+            <SummaryRow label="Quantity" value={String(quantity)} />
+            <SummaryRow label="Pay with" value={methodLabel} />
+            <View
+              style={[styles.divider, { backgroundColor: theme.greyButton }]}
+            />
+            <SummaryRow label="Total" value={formatNaira(total)} strong />
+          </View>
+          {error && (
+            <Text style={[styles.warning, { color: theme.coral }]}>
+              {error}
+            </Text>
+          )}
+        </View>
+      </BottomSheet>
+    );
+  }
 
   return (
     <BottomSheet
@@ -101,7 +188,7 @@ export function CheckoutSheet({
           accessibilityRole="button"
           accessibilityState={{ disabled: !!blocked, busy: !!processing }}
           disabled={!!blocked}
-          onPress={() => onProceed?.(method, { saveCard })}
+          onPress={() => setConfirming(true)}
           style={({ pressed }) => [
             styles.proceed,
             { backgroundColor: theme.brand },
@@ -367,6 +454,34 @@ export function CheckoutSheet({
   );
 }
 
+function SummaryRow({
+  label,
+  value,
+  strong,
+}: {
+  label: string;
+  value: string;
+  strong?: boolean;
+}) {
+  const theme = useTheme();
+
+  return (
+    <View style={styles.summaryRow}>
+      <Text style={[styles.text, { color: theme.textSecondary }]}>{label}</Text>
+      <Text
+        style={[
+          styles.text,
+          styles.summaryValue,
+          strong && styles.heavy,
+          { color: theme.text },
+        ]}
+      >
+        {value}
+      </Text>
+    </View>
+  );
+}
+
 function MethodRow({
   selected,
   onPress,
@@ -403,6 +518,28 @@ function MethodRow({
 }
 
 const styles = StyleSheet.create({
+  question: {
+    fontSize: 18,
+    fontWeight: "500",
+    textAlign: "center",
+  },
+  summary: {
+    borderRadius: 20,
+    padding: Spacing.three,
+    gap: Spacing.three,
+  },
+  summaryRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    gap: Spacing.three,
+  },
+  summaryValue: {
+    flexShrink: 1,
+    textAlign: "right",
+  },
+  confirmButtons: {
+    gap: Spacing.two,
+  },
   saveCard: {
     flexDirection: "row",
     alignItems: "center",
