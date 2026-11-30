@@ -6,12 +6,13 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { useColorScheme } from "react-native";
 
 import {
-  SpaceGrotesk_300Light,
-  SpaceGrotesk_400Regular,
-  SpaceGrotesk_500Medium,
-  SpaceGrotesk_600SemiBold,
-  SpaceGrotesk_700Bold,
-} from "@expo-google-fonts/space-grotesk";
+  PlusJakartaSans_300Light,
+  PlusJakartaSans_400Regular,
+  PlusJakartaSans_500Medium,
+  PlusJakartaSans_600SemiBold,
+  PlusJakartaSans_700Bold,
+  PlusJakartaSans_800ExtraBold,
+} from "@expo-google-fonts/plus-jakarta-sans";
 
 import { AnimatedSplashOverlay } from "@/components/animated-icon";
 import { FONT_FILES } from "@/components/text";
@@ -25,11 +26,12 @@ SplashScreen.preventAutoHideAsync();
 export default function RootLayout() {
   const colorScheme = useColorScheme();
   const [fontsLoaded, fontError] = useFonts({
-    [FONT_FILES.light]: SpaceGrotesk_300Light,
-    [FONT_FILES.regular]: SpaceGrotesk_400Regular,
-    [FONT_FILES.medium]: SpaceGrotesk_500Medium,
-    [FONT_FILES.semibold]: SpaceGrotesk_600SemiBold,
-    [FONT_FILES.bold]: SpaceGrotesk_700Bold,
+    [FONT_FILES.light]: PlusJakartaSans_300Light,
+    [FONT_FILES.regular]: PlusJakartaSans_400Regular,
+    [FONT_FILES.medium]: PlusJakartaSans_500Medium,
+    [FONT_FILES.semibold]: PlusJakartaSans_600SemiBold,
+    [FONT_FILES.bold]: PlusJakartaSans_700Bold,
+    [FONT_FILES.extrabold]: PlusJakartaSans_800ExtraBold,
   });
 
   // On font error, render anyway with the system font.

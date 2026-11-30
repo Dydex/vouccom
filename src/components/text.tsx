@@ -9,14 +9,15 @@ import {
   type TextStyle,
 } from "react-native";
 
-// Space Grotesk comes as one font per weight, so the weight in a style picks the
+// Plus Jakarta Sans comes as one font per weight, so the weight in a style picks the
 // font family. (React Native can't do this for custom fonts on its own.)
 export const FONT_FILES = {
-  light: "SpaceGrotesk_300Light",
-  regular: "SpaceGrotesk_400Regular",
-  medium: "SpaceGrotesk_500Medium",
-  semibold: "SpaceGrotesk_600SemiBold",
-  bold: "SpaceGrotesk_700Bold",
+  light: "PlusJakartaSans_300Light",
+  regular: "PlusJakartaSans_400Regular",
+  medium: "PlusJakartaSans_500Medium",
+  semibold: "PlusJakartaSans_600SemiBold",
+  bold: "PlusJakartaSans_700Bold",
+  extrabold: "PlusJakartaSans_800ExtraBold",
 } as const;
 
 function familyFor(weight: TextStyle["fontWeight"]): string {
@@ -30,10 +31,11 @@ function familyFor(weight: TextStyle["fontWeight"]): string {
     case "600":
       return FONT_FILES.semibold;
     case "700":
-    case "800":
-    case "900":
     case "bold":
       return FONT_FILES.bold;
+    case "800":
+    case "900":
+      return FONT_FILES.extrabold;
     default:
       return FONT_FILES.regular;
   }
@@ -50,7 +52,7 @@ function withFont(style: StyleProp<TextStyle>): StyleProp<TextStyle> {
   ];
 }
 
-/** Drop-in replacement for React Native's Text, set in Space Grotesk. */
+/** Drop-in replacement for React Native's Text, set in Plus Jakarta Sans. */
 export function Text({ style, ...rest }: TextProps) {
   return <RNText {...rest} style={withFont(style)} />;
 }
@@ -58,7 +60,7 @@ export function Text({ style, ...rest }: TextProps) {
 /** What a ref to a TextInput holds, e.g. for `.focus()`. */
 export type TextInputHandle = ComponentRef<typeof RNTextInput>;
 
-/** Drop-in replacement for React Native's TextInput, set in Space Grotesk. */
+/** Drop-in replacement for React Native's TextInput, set in Plus Jakarta Sans. */
 export function TextInput({
   style,
   ...rest
