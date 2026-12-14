@@ -12,16 +12,20 @@ type QuantityBarProps = {
   onQuantityChange: (quantity: number) => void;
   /** Price of one voucher, in naira */
   unitPrice: number;
+  /** Buy now: opens Checkout. */
   onAdd: () => void;
+  /** Adds the chosen quantity to the cart. */
+  onAddToCart?: () => void;
 };
 
-/** Quantity stepper and the "Add N…" button. The caller supplies the surrounding bar. */
+/** Quantity stepper, an add-to-cart button and the "Buy N…" button. The caller supplies the surrounding bar. */
 export function QuantityBar({
   quantity,
   maxQuantity,
   onQuantityChange,
   unitPrice,
   onAdd,
+  onAddToCart,
 }: QuantityBarProps) {
   const theme = useTheme();
 
@@ -67,6 +71,29 @@ export function QuantityBar({
         </Pressable>
       </View>
 
+      {onAddToCart && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Add to cart"
+          onPress={onAddToCart}
+          style={({ pressed }) => [
+            styles.cart,
+            { borderColor: theme.chip },
+            pressed && styles.pressed,
+          ]}
+        >
+          <SymbolView
+            name={{
+              ios: "cart.badge.plus",
+              android: "add_shopping_cart",
+              web: "add_shopping_cart",
+            }}
+            tintColor={theme.text}
+            size={22}
+          />
+        </Pressable>
+      )}
+
       <Pressable
         accessibilityRole="button"
         onPress={onAdd}
@@ -77,7 +104,7 @@ export function QuantityBar({
         ]}
       >
         <Text style={[styles.addText, { color: theme.onBrand }]}>
-          Add {formatNaira(unitPrice * quantity)}
+          Buy {formatNaira(unitPrice * quantity)}
         </Text>
       </Pressable>
     </View>
@@ -107,6 +134,14 @@ const styles = StyleSheet.create({
     textAlign: "center",
     fontSize: 16,
     fontWeight: "500",
+  },
+  cart: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
   },
   add: {
     flex: 1,

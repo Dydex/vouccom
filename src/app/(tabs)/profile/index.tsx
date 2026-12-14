@@ -221,6 +221,7 @@ export default function ProfileScreen() {
     if (id === "help") router.push("/profile/help");
     if (id === "contact") router.push("/profile/contact");
     if (id === "legal") router.push("/profile/legal");
+    if (id === "delete") router.push("/profile/delete");
     if (id === "logout") confirmLogOut(signOut);
     // TODO: every other row needs its own screen.
   };

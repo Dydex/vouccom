@@ -18,6 +18,7 @@ import {
 import { useTheme } from "@/hooks/use-theme";
 import { walletKey } from "@/hooks/use-wallet";
 import { ApiError, type Wallet } from "@/lib/api";
+import { removeFromCart } from "@/state/cart";
 
 // Paystack's own "close" page, shown when the user cancels on its page.
 const PAYSTACK_CLOSE = "standard.paystack.co/close";
@@ -36,10 +37,13 @@ export default function PaymentScreen() {
     url,
     reference,
     kind = "checkout",
+    cart,
   } = useLocalSearchParams<{
     url: string;
     reference: string;
     kind?: PaymentKind;
+    /** Listing ids of cart lines this payment is for, comma-separated. */
+    cart?: string;
   }>();
 
   const [phase, setPhase] = useState<Phase>({ name: "paying" });
@@ -64,8 +68,10 @@ export default function PaymentScreen() {
       queryClient.invalidateQueries({ queryKey: walletKey });
     } else {
       refreshAfterPurchase(queryClient);
+      // Paid for, so out of the cart. A refund keeps them there to try again.
+      if (result === "succeeded" && cart) removeFromCart(cart.split(","));
     }
-  }, [result, kind, newBalance, queryClient]);
+  }, [result, kind, newBalance, queryClient, cart]);
 
   // Paystack sends the user to the callback URL with the reference when done.
   const onRequest = ({ url: next }: { url: string }) => {

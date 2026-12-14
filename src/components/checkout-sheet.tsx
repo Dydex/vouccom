@@ -31,18 +31,25 @@ const PROVIDERS = [
 
 export type PaymentMethod = string; // a saved card id, "wallet", "paystack" or "flutterwave"
 
-type CheckoutSheetProps = {
-  visible: boolean;
-  onClose: () => void;
+export type CheckoutLine = {
+  /** The listing's id. */
+  id: string;
   /** e.g. "2026 Honda Civic voucher" */
-  itemName: string;
+  name: string;
   /** Price of one voucher, in naira */
   unitPrice: number;
   quantity: number;
+};
+
+type CheckoutSheetProps = {
+  visible: boolean;
+  onClose: () => void;
+  /** What's being bought: one line from Buy now, or the whole cart. */
+  lines: CheckoutLine[];
   maxQuantity: number;
-  onQuantityChange: (quantity: number) => void;
-  /** Called when the user removes the item from the order. */
-  onRemove: () => void;
+  onQuantityChange: (id: string, quantity: number) => void;
+  /** Called when the user removes a line from the order. */
+  onRemove: (id: string) => void;
   onProceed?: (method: PaymentMethod, options: { saveCard: boolean }) => void;
   /** Shows a spinner on Proceed while the payment goes through. */
   processing?: boolean;
@@ -57,9 +64,7 @@ type CheckoutSheetProps = {
 export function CheckoutSheet({
   visible,
   onClose,
-  itemName,
-  unitPrice,
-  quantity,
+  lines,
   maxQuantity,
   onQuantityChange,
   onRemove,
@@ -89,7 +94,8 @@ export function CheckoutSheet({
     }
   }
 
-  const total = unitPrice * quantity;
+  const total = lines.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0);
+  const vouchers = lines.reduce((sum, l) => sum + l.quantity, 0);
   const insufficient =
     method === "wallet" && balance !== undefined && total > balance;
   const blocked =
@@ -155,11 +161,28 @@ export function CheckoutSheet({
       >
         <View style={styles.content}>
           <Text style={[styles.question, { color: theme.text }]}>
-            Do you want to buy this voucher?
+            {vouchers === 1
+              ? "Do you want to buy this voucher?"
+              : "Do you want to buy these vouchers?"}
           </Text>
           <View style={[styles.summary, { backgroundColor: theme.card }]}>
-            <SummaryRow label="Voucher" value={itemName} />
-            <SummaryRow label="Quantity" value={String(quantity)} />
+            {lines.length === 1 ? (
+              <>
+                <SummaryRow label="Voucher" value={lines[0].name} />
+                <SummaryRow
+                  label="Quantity"
+                  value={String(lines[0].quantity)}
+                />
+              </>
+            ) : (
+              lines.map((l) => (
+                <SummaryRow
+                  key={l.id}
+                  label={`${l.name} × ${l.quantity}`}
+                  value={formatNaira(l.unitPrice * l.quantity)}
+                />
+              ))
+            )}
             <SummaryRow label="Pay with" value={methodLabel} />
             <View
               style={[styles.divider, { backgroundColor: theme.greyButton }]}
@@ -208,71 +231,16 @@ export function CheckoutSheet({
     >
       {/* One child, so the sheet's own section spacing doesn't apply here. */}
       <View style={styles.content}>
-        {/* Order line */}
-        <View style={styles.itemRow}>
-          <View style={styles.itemLeft}>
-            <Text style={[styles.text, { color: theme.text }]}>{itemName}</Text>
-            <View style={styles.stepper}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Decrease quantity"
-                disabled={quantity <= 1}
-                hitSlop={8}
-                onPress={() => onQuantityChange(Math.max(1, quantity - 1))}
-                style={quantity <= 1 && styles.disabled}
-              >
-                <SymbolView
-                  name={{
-                    ios: "minus.circle",
-                    android: "remove_circle_outline",
-                    web: "remove_circle_outline",
-                  }}
-                  tintColor={theme.eyeIcon}
-                  size={26}
-                />
-              </Pressable>
-              <Text style={[styles.quantity, { color: theme.text }]}>
-                {quantity}
-              </Text>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Increase quantity"
-                disabled={quantity >= maxQuantity}
-                hitSlop={8}
-                onPress={() =>
-                  onQuantityChange(Math.min(maxQuantity, quantity + 1))
-                }
-                style={quantity >= maxQuantity && styles.disabled}
-              >
-                <SymbolView
-                  name={{
-                    ios: "plus.circle",
-                    android: "add_circle_outline",
-                    web: "add_circle_outline",
-                  }}
-                  tintColor={theme.eyeIcon}
-                  size={26}
-                />
-              </Pressable>
-            </View>
-          </View>
-
-          <View style={styles.itemRight}>
-            <Text style={[styles.text, styles.heavy, { color: theme.text }]}>
-              {formatNaira(total)}
-            </Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Remove ${itemName}`}
-              hitSlop={8}
-              onPress={onRemove}
-            >
-              <Text style={[styles.remove, { color: theme.textSecondary }]}>
-                remove
-              </Text>
-            </Pressable>
-          </View>
-        </View>
+        {/* Order lines */}
+        {lines.map((line) => (
+          <OrderLine
+            key={line.id}
+            line={line}
+            maxQuantity={maxQuantity}
+            onQuantityChange={(n) => onQuantityChange(line.id, n)}
+            onRemove={() => onRemove(line.id)}
+          />
+        ))}
 
         <View style={[styles.divider, { backgroundColor: theme.greyButton }]} />
         <View style={styles.totalRow}>
@@ -451,6 +419,88 @@ export function CheckoutSheet({
         ) : null}
       </View>
     </BottomSheet>
+  );
+}
+
+function OrderLine({
+  line,
+  maxQuantity,
+  onQuantityChange,
+  onRemove,
+}: {
+  line: CheckoutLine;
+  maxQuantity: number;
+  onQuantityChange: (quantity: number) => void;
+  onRemove: () => void;
+}) {
+  const theme = useTheme();
+  const { name, quantity } = line;
+
+  return (
+    <View style={styles.itemRow}>
+      <View style={styles.itemLeft}>
+        <Text style={[styles.text, { color: theme.text }]}>{name}</Text>
+        <View style={styles.stepper}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Fewer ${name}s`}
+            disabled={quantity <= 1}
+            hitSlop={8}
+            onPress={() => onQuantityChange(Math.max(1, quantity - 1))}
+            style={quantity <= 1 && styles.disabled}
+          >
+            <SymbolView
+              name={{
+                ios: "minus.circle",
+                android: "remove_circle_outline",
+                web: "remove_circle_outline",
+              }}
+              tintColor={theme.eyeIcon}
+              size={26}
+            />
+          </Pressable>
+          <Text style={[styles.quantity, { color: theme.text }]}>
+            {quantity}
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`More ${name}s`}
+            disabled={quantity >= maxQuantity}
+            hitSlop={8}
+            onPress={() =>
+              onQuantityChange(Math.min(maxQuantity, quantity + 1))
+            }
+            style={quantity >= maxQuantity && styles.disabled}
+          >
+            <SymbolView
+              name={{
+                ios: "plus.circle",
+                android: "add_circle_outline",
+                web: "add_circle_outline",
+              }}
+              tintColor={theme.eyeIcon}
+              size={26}
+            />
+          </Pressable>
+        </View>
+      </View>
+
+      <View style={styles.itemRight}>
+        <Text style={[styles.text, styles.heavy, { color: theme.text }]}>
+          {formatNaira(line.unitPrice * quantity)}
+        </Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Remove ${name}`}
+          hitSlop={8}
+          onPress={onRemove}
+        >
+          <Text style={[styles.remove, { color: theme.textSecondary }]}>
+            remove
+          </Text>
+        </Pressable>
+      </View>
+    </View>
   );
 }
 

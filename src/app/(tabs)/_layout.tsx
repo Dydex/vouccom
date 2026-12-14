@@ -10,6 +10,7 @@ import {
 import { Pressable, StyleSheet, View, type PressableProps } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { Text } from "@/components/text";
 import { FloatingTabBarHeight } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
 
@@ -43,6 +44,12 @@ function TabButton({
         contentFit="contain"
         tintColor={isFocused ? theme.brand : theme.text}
       />
+      <Text
+        numberOfLines={1}
+        style={[styles.label, { color: isFocused ? theme.brand : theme.text }]}
+      >
+        {label}
+      </Text>
     </Pressable>
   );
 }
@@ -80,7 +87,7 @@ export default function TabsLayout() {
             <TabButton name="home" label="Home" />
           </TabTrigger>
           <TabTrigger name="listings" href="/listings" asChild>
-            <TabButton name="listings" label="Listings" />
+            <TabButton name="listings" label="Browse" />
           </TabTrigger>
           <TabTrigger name="draws" href="/draws" asChild>
             <TabButton name="draws" label="Draws" />
@@ -110,8 +117,13 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   icon: {
-    width: 26,
-    height: 26,
+    width: 22,
+    height: 22,
+  },
+  label: {
+    fontSize: 10,
+    lineHeight: 12,
+    fontWeight: "500",
   },
   button: {
     flex: 1,
@@ -120,5 +132,6 @@ const styles = StyleSheet.create({
     borderRadius: 23,
     alignItems: "center",
     justifyContent: "center",
+    gap: 2,
   },
 });

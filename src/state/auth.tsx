@@ -16,12 +16,14 @@ import {
   getMe,
   login,
   logout,
+  deleteAccount,
   logoutAll,
   setAuthToken,
   type User,
 } from "@/lib/api";
 import { unregisterFromPush } from "@/lib/push";
 import { queryClient } from "@/lib/query-client";
+import { clearCart } from "@/state/cart";
 
 const TOKEN_KEY = "vouccom.session-token";
 
@@ -46,6 +48,8 @@ type AuthContextValue = {
   updateUser: (user: User) => void;
   /** Ends every session on every device. Throws (and stays signed in) on failure. */
   signOutEverywhere: () => Promise<void>;
+  /** Permanently closes the account, then signs out. Throws (and stays signed in) on failure. */
+  closeAccount: (password?: string) => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -59,6 +63,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setAuthToken(null);
     // Don't show the next account this user's data.
     queryClient.clear();
+    clearCart();
     setUser(null);
     setStatus("signedOut");
   }, []);
@@ -155,6 +160,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await clearSession();
   }, [clearSession]);
 
+  const closeAccount = useCallback(
+    async (password?: string) => {
+      // The server ends every session and forgets this phone's push token.
+      await deleteAccount(password);
+      await clearSession();
+    },
+    [clearSession],
+  );
+
   const value = useMemo(
     () => ({
       status,
@@ -164,8 +178,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       refreshUser: () => loadUser(),
       updateUser: setUser,
       signOutEverywhere,
+      closeAccount,
     }),
-    [status, user, signIn, signOut, loadUser, signOutEverywhere],
+    [status, user, signIn, signOut, loadUser, signOutEverywhere, closeAccount],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

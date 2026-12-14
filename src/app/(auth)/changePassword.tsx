@@ -16,13 +16,13 @@ export default function ChangePassword() {
   const theme = useTheme();
   const toast = useToast();
 
-  // With a code we're finishing "forgot password"; without one, a signed-in
-  // user is changing their password from Security & Privacy.
-  const { email = "", code } = useLocalSearchParams<{
+  // With a reset token we're finishing "forgot password"; without one, a
+  // signed-in user is changing their password from Security & Privacy.
+  const { email = "", resetToken } = useLocalSearchParams<{
     email?: string;
-    code?: string;
+    resetToken?: string;
   }>();
-  const resetting = Boolean(code);
+  const resetting = Boolean(resetToken);
 
   const [currentPassword, setCurrentPassword] = useState("");
   const [password, setPassword] = useState("");
@@ -49,7 +49,7 @@ export default function ChangePassword() {
     setSubmitting(true);
     try {
       if (resetting) {
-        await resetPassword(email, code!, password);
+        await resetPassword(email, resetToken!, password);
         toast.show({
           tone: "success",
           message: "Password changed. Sign in with your new password.",

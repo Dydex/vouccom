@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
+  clearAllNotifications,
   getNotifications,
   markAllNotificationsRead,
   markNotificationRead,
@@ -72,4 +73,30 @@ export function useMarkAllNotificationsRead() {
     (_: void) => markAllNotificationsRead(),
     () => () => true,
   );
+}
+
+/** Deletes every notification, emptying the list on screen first. */
+export function useClearAllNotifications() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: clearAllNotifications,
+    onMutate: async () => {
+      await queryClient.cancelQueries({ queryKey: notificationsKey });
+      const previous =
+        queryClient.getQueryData<NotificationsPage>(notificationsKey);
+      queryClient.setQueryData<NotificationsPage>(
+        notificationsKey,
+        (page) =>
+          page && { ...page, notifications: [], total: 0, unreadCount: 0 },
+      );
+      return { previous };
+    },
+    onError: (_error, _vars, context) => {
+      queryClient.setQueryData(notificationsKey, context?.previous);
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: notificationsKey });
+    },
+  });
 }

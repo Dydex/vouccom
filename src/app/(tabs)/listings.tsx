@@ -10,6 +10,7 @@ import {
   StyleSheet,
   View,
 } from "react-native";
+import { CartButton } from "@/components/cart-button";
 import { Text, type TextInputHandle } from "@/components/text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -161,12 +162,21 @@ export default function ListingsScreen() {
         ]}
         ListHeaderComponent={
           <View style={styles.controls}>
-            <SearchField
-              inputRef={searchRef}
-              placeholder="Search listings"
-              value={query}
-              onChangeText={setQuery}
-            />
+            <View style={styles.searchRow}>
+              <View style={styles.searchField}>
+                <SearchField
+                  inputRef={searchRef}
+                  placeholder="Search listings"
+                  value={query}
+                  onChangeText={setQuery}
+                />
+              </View>
+              <CartButton
+                backgroundColor={theme.card}
+                tintColor={theme.text}
+                size={48}
+              />
+            </View>
 
             <View style={styles.filterRow}>
               <FilterButton onPress={() => setFiltersOpen(true)} />
@@ -275,6 +285,14 @@ const styles = StyleSheet.create({
   controls: {
     paddingTop: Spacing.three,
     gap: Spacing.three,
+  },
+  searchRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.two,
+  },
+  searchField: {
+    flex: 1,
   },
   filterRow: {
     flexDirection: "row",

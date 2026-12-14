@@ -190,6 +190,8 @@ export type User = {
   };
   emailVerifiedAt: string | null;
   phoneVerifiedAt: string | null;
+  /** How the account was created: "password" or "google". */
+  signupMethod?: string;
   kyc?: { status: KycStatus };
   notificationPrefs?: NotificationPrefs;
 };
@@ -307,14 +309,26 @@ export function forgotPassword(email: string) {
 }
 
 /** Signs the account out on every device. Wrong or expired codes return 400. */
+/**
+ * Checks the emailed reset code. This uses up the code, so finish the reset
+ * with the returned `resetToken`.
+ */
+export function verifyResetCode(email: string, code: string) {
+  return request<{ verified: boolean; resetToken?: string }>(
+    "/auth/verify-reset-code",
+    { method: "POST", body: { email, code } },
+  );
+}
+
+/** Sets a new password with the token from `verifyResetCode`. Signs out every device. */
 export function resetPassword(
   email: string,
-  code: string,
+  resetToken: string,
   newPassword: string,
 ) {
-  return request<unknown>("/auth/reset-password", {
+  return request<{ ok: boolean }>("/auth/reset-password", {
     method: "POST",
-    body: { email, code, newPassword },
+    body: { email, resetToken, newPassword },
   });
 }
 
@@ -335,6 +349,22 @@ export function logout() {
 }
 
 /** Ends every session, including this one. */
+/** What stops an account from being closed yet. */
+export type AccountBlocker =
+  "WALLET_BALANCE" | "PENDING_PAYMENT" | "ACTIVE_ENTRIES" | "UNSETTLED_PRIZE";
+
+/**
+ * Permanently closes the account and signs out every device. `password` is
+ * needed unless the account only signs in with Google. A 409's
+ * `details.blockers` lists what has to be settled first.
+ */
+export function deleteAccount(password?: string) {
+  return request<{ ok: boolean }>("/auth/me", {
+    method: "DELETE",
+    body: { confirm: "DELETE", ...(password ? { password } : {}) },
+  });
+}
+
 export function logoutAll() {
   return request<{ ok: boolean }>("/auth/logout-all", { method: "POST" });
 }
@@ -918,6 +948,13 @@ export function markNotificationRead(id: string) {
 
 export function markAllNotificationsRead() {
   return request<{ ok: boolean }>("/notifications/read-all", {
+    method: "POST",
+  });
+}
+
+/** Deletes every notification. New ones still arrive. */
+export function clearAllNotifications() {
+  return request<{ ok: boolean }>("/notifications/clear-all", {
     method: "POST",
   });
 }

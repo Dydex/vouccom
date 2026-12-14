@@ -9,6 +9,10 @@ import {
   StyleSheet,
   View,
 } from "react-native";
+import {
+  BalanceEyeButton,
+  useBalanceText,
+} from "@/components/balance-visibility";
 import { Text } from "@/components/text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -19,7 +23,6 @@ import { TransactionRow } from "@/components/transaction-row";
 import { useToast } from "@/components/toast";
 import { TopUpSheet } from "@/components/top-up-sheet";
 import { TransactionSheet } from "@/components/transaction-sheet";
-import { formatNaira } from "@/constants/currency";
 import { FloatingTabBarHeight, Spacing } from "@/constants/theme";
 import type { SavedCard, Transaction } from "@/data/wallet";
 import { useTheme } from "@/hooks/use-theme";
@@ -38,6 +41,7 @@ export default function WalletScreen() {
   const insets = useSafeAreaInsets();
   const toast = useToast();
   const balance = useWalletBalance();
+  const balanceText = useBalanceText(balance);
   const activity = useWalletActivity();
   const cards = useSavedCards();
   const removeCard = useRemoveCard();
@@ -102,11 +106,14 @@ export default function WalletScreen() {
           </Pressable>
 
           <View>
-            <Text style={[styles.balanceLabel, { color: theme.onBrand }]}>
-              Available balance
-            </Text>
+            <View style={styles.balanceLabelRow}>
+              <Text style={[styles.balanceLabel, { color: theme.onBrand }]}>
+                Available balance
+              </Text>
+              <BalanceEyeButton color={theme.onBrand} />
+            </View>
             <Text style={[styles.balanceAmount, { color: theme.onBrand }]}>
-              {balance === undefined ? "..." : formatNaira(balance)}
+              {balanceText}
             </Text>
           </View>
         </View>
@@ -283,6 +290,11 @@ const styles = StyleSheet.create({
   topUpText: {
     fontSize: 14,
     fontWeight: "500",
+  },
+  balanceLabelRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.two,
   },
   balanceLabel: {
     fontSize: 13,

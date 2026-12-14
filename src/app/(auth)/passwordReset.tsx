@@ -1,7 +1,13 @@
 import { Image } from "expo-image";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from "react-native";
 import { CodeInput } from "@/components/code-input";
 import { Text } from "@/components/text";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -9,7 +15,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useToast } from "@/components/toast";
 import { Spacing } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
-import { ApiError, forgotPassword } from "@/lib/api";
+import { ApiError, forgotPassword, verifyResetCode } from "@/lib/api";
 import { maskEmail } from "@/lib/format";
 
 const OTP_LENGTH = 6;
@@ -23,8 +29,36 @@ export default function PasswordReset() {
 
   const [code, setCode] = useState("");
   const [secondsLeft, setSecondsLeft] = useState(RESEND_AFTER_SECONDS);
+  const [checking, setChecking] = useState(false);
 
   const complete = code.length === OTP_LENGTH;
+
+  // Check the code here, so a wrong one is caught before the new password.
+  const confirm = async () => {
+    if (!complete || checking) return;
+    setChecking(true);
+    try {
+      const { verified, resetToken } = await verifyResetCode(email, code);
+      if (!verified || !resetToken) {
+        throw new Error("That code didn't work. Check it, or send a new one.");
+      }
+      router.push({
+        pathname: "/changePassword",
+        params: { email, resetToken },
+      });
+    } catch (error) {
+      setCode("");
+      toast.show({
+        tone: "error",
+        message:
+          error instanceof Error
+            ? error.message
+            : "Couldn't check the code. Please try again.",
+      });
+    } finally {
+      setChecking(false);
+    }
+  };
 
   useEffect(() => {
     if (secondsLeft <= 0) return;
@@ -88,24 +122,25 @@ export default function PasswordReset() {
 
         <Pressable
           accessibilityRole="button"
-          accessibilityState={{ disabled: !complete }}
-          disabled={!complete}
-          // The API checks the code together with the new password, on the next screen.
-          onPress={() =>
-            router.push({
-              pathname: "/changePassword",
-              params: { email, code },
-            })
-          }
+          accessibilityState={{
+            disabled: !complete || checking,
+            busy: checking,
+          }}
+          disabled={!complete || checking}
+          onPress={confirm}
           style={({ pressed }) => [
             styles.confirm,
             { backgroundColor: theme.brand },
-            (!complete || pressed) && styles.dimmed,
+            (!complete || pressed) && !checking && styles.dimmed,
           ]}
         >
-          <Text style={[styles.confirmText, { color: theme.onBrand }]}>
-            Confirm
-          </Text>
+          {checking ? (
+            <ActivityIndicator color={theme.onBrand} />
+          ) : (
+            <Text style={[styles.confirmText, { color: theme.onBrand }]}>
+              Confirm
+            </Text>
+          )}
         </Pressable>
 
         <View style={styles.resendRow}>

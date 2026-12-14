@@ -18,6 +18,7 @@ import {
 import { Text } from "@/components/text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { CartButton } from "@/components/cart-button";
 import { CheckoutSheet, type PaymentMethod } from "@/components/checkout-sheet";
 import { AdditionalInfoSheet } from "@/components/additional-info-sheet";
 import { CommentsSheet } from "@/components/comments-sheet";
@@ -39,17 +40,13 @@ import {
 import { useToast } from "@/components/toast";
 import { useListing, useMyTickets, useSaveListing } from "@/hooks/use-listings";
 import { useTheme } from "@/hooks/use-theme";
-import {
-  useSavedCardCheckout,
-  useStartCardCheckout,
-  useWalletCheckout,
-} from "@/hooks/use-checkout";
+import { useCheckoutFlow } from "@/hooks/use-checkout-flow";
 import { ApiError } from "@/lib/api";
 import { formatTickets } from "@/lib/format";
 import { isApiListingId } from "@/lib/listings";
+import { addToCart, MAX_CART_LINES, MAX_QUANTITY } from "@/state/cart";
 
 const SIDE = 20;
-const MAX_QUANTITY = 100;
 type Sheet = "description" | "info" | "comments" | "draw" | "checkout";
 
 const TABS: { label: string; sheet?: Sheet }[] = [
@@ -156,19 +153,22 @@ function ListingDetails({ listing }: { listing: Listing }) {
       };
   const saved = listing.savedByMe ?? false;
 
-  const walletCheckout = useWalletCheckout();
-  const savedCardCheckout = useSavedCardCheckout();
-  const cardCheckout = useStartCardCheckout();
-  const paying =
-    walletCheckout.isPending ||
-    savedCardCheckout.isPending ||
-    cardCheckout.isPending;
-  const [payError, setPayError] = useState<string>();
-
   const closeSheet = () => {
     setSheet(null);
-    setPayError(undefined);
+    checkout.setError(undefined);
   };
+
+  const checkout = useCheckoutFlow({
+    onPaid: (title, message) => {
+      closeSheet();
+      setQuantity(1);
+      toast.show({ title, message });
+    },
+    onLeaveForCard: () => {
+      closeSheet();
+      setQuantity(1);
+    },
+  });
 
   const [topUpOpen, setTopUpOpen] = useState(false);
   // iOS can't open a sheet while another is still closing, so wait for Checkout.
@@ -183,89 +183,41 @@ function ListingDetails({ listing }: { listing: Listing }) {
     }
   };
 
-  const showError = (error: Error) =>
-    setPayError(
-      error instanceof ApiError
-        ? error.message
-        : "The payment didn't go through. Please try again.",
-    );
-
-  const paid = (title: string, message: string) => {
-    closeSheet();
-    setQuantity(1);
-    toast.show({ title, message });
-  };
-
   const pay = (method: PaymentMethod, options: { saveCard: boolean }) => {
-    setPayError(undefined);
     if (!live) {
-      setPayError("This is a sample listing and can't be bought.");
+      checkout.setError("This is a sample listing and can't be bought.");
       return;
     }
-    const items = [{ listingId: listing.id, quantity }];
+    checkout.pay([{ listingId: listing.id, quantity }], method, options);
+  };
 
-    if (method === "wallet") {
-      walletCheckout.mutate(items, {
-        onSuccess: ({ entries }) => {
-          const entry = entries[0];
-          paid(
-            "You're in the draw!",
-            !entry
-              ? "Your vouchers were bought."
-              : entry.ticketStart === entry.ticketEnd
-                ? `Your ticket is #${entry.ticketStart}.`
-                : `Your tickets are #${entry.ticketStart} - #${entry.ticketEnd}.`,
-          );
-        },
-        onError: showError,
+  const addLineToCart = () => {
+    if (!live) {
+      toast.show({
+        tone: "error",
+        message: "This is a sample listing and can't be bought.",
       });
-    } else if (method === "paystack") {
-      cardCheckout.mutate(
-        { items, saveCard: options.saveCard },
-        {
-          onSuccess: ({ authorizationUrl, reference }) => {
-            closeSheet();
-            setQuantity(1);
-            router.push({
-              pathname: "/payment",
-              params: { url: authorizationUrl, reference },
-            });
-          },
-          onError: showError,
-        },
-      );
-    } else if (method === "flutterwave") {
-      setPayError(
-        "Flutterwave isn't available yet. Please choose another way to pay.",
-      );
-    } else {
-      // A saved card's id.
-      savedCardCheckout.mutate(
-        { items, cardId: method },
-        {
-          onSuccess: ({ status }) => {
-            if (status === "succeeded") {
-              paid("You're in the draw!", "Your tickets are in My Entries.");
-            } else if (status === "pending") {
-              paid(
-                "Confirming your payment",
-                "Your tickets will appear in My Entries once it's confirmed.",
-              );
-            } else if (status === "refunded") {
-              paid(
-                "We couldn't complete your order",
-                "Your card was charged, so we've added the amount to your wallet.",
-              );
-            } else {
-              setPayError(
-                "Your card was declined. Try another card or your wallet.",
-              );
-            }
-          },
-          onError: showError,
-        },
-      );
+      return;
     }
+    const added = addToCart({
+      listingId: listing.id,
+      title: itemName,
+      image: typeof listing.image === "string" ? listing.image : undefined,
+      unitPrice: listing.voucherPrice,
+      quantity,
+    });
+    if (!added) {
+      toast.show({
+        tone: "error",
+        message: `Your cart can hold up to ${MAX_CART_LINES} listings. Check out first, then add more.`,
+      });
+      return;
+    }
+    setQuantity(1);
+    toast.show({
+      tone: "success",
+      message: `Added ${quantity} ${quantity === 1 ? "voucher" : "vouchers"} to your cart.`,
+    });
   };
 
   const toggleSaved = () => {
@@ -291,6 +243,7 @@ function ListingDetails({ listing }: { listing: Listing }) {
   const title = listing.detailTitle ?? listing.title;
   // "Foreign Used 2026 Honda Civic" -> "Foreign Used" / "2026 Honda Civic"
   const [condition, ...rest] = title.split(/\s(?=20\d\d\s)/);
+  const itemName = `${rest.length ? rest.join(" ") : title} voucher`;
   const closes = listing.drawDate.split(",")[0];
   const badgeColor = listing.badge === "new" ? theme.badgeNew : theme.badgeSoon;
 
@@ -352,7 +305,10 @@ function ListingDetails({ listing }: { listing: Listing }) {
           // TODO: open a full-screen gallery.
           style={[
             styles.expand,
-            { top: insets.top + Spacing.three, right: SIDE },
+            {
+              top: insets.top + Spacing.three,
+              right: SIDE + 40 + Spacing.three,
+            },
           ]}
         >
           <SymbolView
@@ -365,6 +321,19 @@ function ListingDetails({ listing }: { listing: Listing }) {
             size={18}
           />
         </Pressable>
+
+        <View
+          style={[
+            styles.cartCorner,
+            { top: insets.top + Spacing.two, right: SIDE },
+          ]}
+        >
+          <CartButton
+            backgroundColor={theme.card}
+            tintColor="#1E1F20"
+            size={40}
+          />
+        </View>
 
         {images.length > 1 && (
           <View style={styles.dashes}>
@@ -584,6 +553,7 @@ function ListingDetails({ listing }: { listing: Listing }) {
           onQuantityChange={setQuantity}
           unitPrice={listing.voucherPrice}
           onAdd={() => setSheet("checkout")}
+          onAddToCart={addLineToCart}
         />
       </View>
 
@@ -635,20 +605,25 @@ function ListingDetails({ listing }: { listing: Listing }) {
         visible={sheet === "checkout"}
         onClose={closeSheet}
         onProceed={pay}
-        processing={paying}
-        error={payError}
+        processing={checkout.paying}
+        error={checkout.error}
         onTopUp={openTopUp}
         onDismiss={() => {
           afterCheckoutCloses.current?.();
           afterCheckoutCloses.current = null;
         }}
-        itemName={`${rest.length ? rest.join(" ") : title} voucher`}
-        unitPrice={listing.voucherPrice}
-        quantity={quantity}
+        lines={[
+          {
+            id: listing.id,
+            name: itemName,
+            unitPrice: listing.voucherPrice,
+            quantity,
+          },
+        ]}
         maxQuantity={MAX_QUANTITY}
-        onQuantityChange={(n) => {
+        onQuantityChange={(_, n) => {
           setQuantity(n);
-          setPayError(undefined);
+          checkout.setError(undefined);
         }}
         onRemove={() => {
           closeSheet();
@@ -683,6 +658,9 @@ function IconCircle({
 }
 
 const styles = StyleSheet.create({
+  cartCorner: {
+    position: "absolute",
+  },
   container: {
     flex: 1,
   },

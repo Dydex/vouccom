@@ -8,6 +8,7 @@ import { BottomSheet } from "@/components/bottom-sheet";
 import { Text } from "@/components/text";
 import { Spacing } from "@/constants/theme";
 import {
+  useClearAllNotifications,
   useMarkAllNotificationsRead,
   useMarkNotificationRead,
   useNotifications,
@@ -58,7 +59,7 @@ type NotificationsSheetProps = {
   onClose: () => void;
 };
 
-/** "Notifications" pop-up: unread notifications, and "Clear" to mark them all read. */
+/** "Notifications" pop-up: every notification (unread ones bold with a dot), "Mark all read" and "Clear all". */
 export function NotificationsSheet({
   visible,
   onClose,
@@ -67,6 +68,7 @@ export function NotificationsSheet({
   const notifications = useNotifications();
   const markRead = useMarkNotificationRead();
   const markAllRead = useMarkAllNotificationsRead();
+  const clearAll = useClearAllNotifications();
 
   // Check for new ones each time the sheet opens.
   const refetch = notifications.refetch;
@@ -74,9 +76,8 @@ export function NotificationsSheet({
     if (visible) refetch();
   }, [visible, refetch]);
 
-  const unread = (notifications.data?.notifications ?? []).filter(
-    (n) => !n.read,
-  );
+  const all = notifications.data?.notifications ?? [];
+  const unread = all.filter((n) => !n.read);
   const now = new Date();
 
   const open = (notification: ApiNotification) => {
@@ -95,22 +96,41 @@ export function NotificationsSheet({
       title="Notifications"
       tall
       footer={
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ disabled: unread.length === 0 }}
-          disabled={unread.length === 0}
-          onPress={() => markAllRead.mutate()}
-          style={({ pressed }) => [
-            styles.clear,
-            { backgroundColor: theme.brand },
-            unread.length === 0 && styles.disabled,
-            pressed && styles.pressed,
-          ]}
-        >
-          <Text style={[styles.clearText, { color: theme.onBrand }]}>
-            Clear
-          </Text>
-        </Pressable>
+        <View style={styles.footer}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ disabled: unread.length === 0 }}
+            disabled={unread.length === 0}
+            onPress={() => markAllRead.mutate()}
+            style={({ pressed }) => [
+              styles.clear,
+              { backgroundColor: theme.greyButton },
+              unread.length === 0 && styles.disabled,
+              pressed && styles.pressed,
+            ]}
+          >
+            <Text style={[styles.clearText, { color: theme.text }]}>
+              Mark all read
+            </Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityHint="Deletes all your notifications"
+            accessibilityState={{ disabled: all.length === 0 }}
+            disabled={all.length === 0}
+            onPress={() => clearAll.mutate()}
+            style={({ pressed }) => [
+              styles.clear,
+              { backgroundColor: theme.brand },
+              all.length === 0 && styles.disabled,
+              pressed && styles.pressed,
+            ]}
+          >
+            <Text style={[styles.clearText, { color: theme.onBrand }]}>
+              Clear all
+            </Text>
+          </Pressable>
+        </View>
       }
     >
       {/* One child, so the sheet's own section spacing doesn't apply here. */}
@@ -124,10 +144,10 @@ export function NotificationsSheet({
             style={styles.state}
           >
             <Text style={[styles.message, { color: theme.textSecondary }]}>
-              Couldn't load your notifications. Tap to try again.
+              {"Couldn't load your notifications. Tap to try again."}
             </Text>
           </Pressable>
-        ) : unread.length === 0 ? (
+        ) : all.length === 0 ? (
           <Text
             style={[
               styles.message,
@@ -135,15 +155,21 @@ export function NotificationsSheet({
               { color: theme.textSecondary },
             ]}
           >
-            You're all caught up.
+            {"You're all caught up."}
           </Text>
         ) : (
-          unread.map((notification) => {
+          // Read ones stay listed, dimmed, until "Clear all".
+          all.map((notification) => {
             const icon = iconFor(notification.type, theme);
             return (
               <Pressable
                 key={notification.id}
                 accessibilityRole="button"
+                accessibilityLabel={
+                  notification.read
+                    ? notification.title
+                    : `Unread: ${notification.title}`
+                }
                 accessibilityHint={notification.body ?? undefined}
                 onPress={() => open(notification)}
                 style={({ pressed }) => [styles.row, pressed && styles.pressed]}
@@ -166,13 +192,31 @@ export function NotificationsSheet({
                 </View>
                 <Text
                   numberOfLines={1}
-                  style={[styles.title, { color: theme.text }]}
+                  style={[
+                    styles.title,
+                    {
+                      color: notification.read
+                        ? theme.textSecondary
+                        : theme.text,
+                    },
+                    !notification.read && styles.unreadTitle,
+                  ]}
                 >
                   {notification.title}
                 </Text>
                 <Text style={[styles.time, { color: theme.placeholder }]}>
                   {timeAgo(new Date(notification.createdAt), now)}
                 </Text>
+                <View
+                  style={[
+                    styles.unreadDot,
+                    {
+                      backgroundColor: notification.read
+                        ? "transparent"
+                        : theme.brand,
+                    },
+                  ]}
+                />
               </Pressable>
             );
           })
@@ -203,8 +247,16 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 14,
   },
+  unreadTitle: {
+    fontWeight: "600",
+  },
   time: {
     fontSize: 11,
+  },
+  unreadDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
   },
   state: {
     marginTop: Spacing.five,
@@ -214,7 +266,12 @@ const styles = StyleSheet.create({
     fontSize: 14,
     textAlign: "center",
   },
+  footer: {
+    flexDirection: "row",
+    gap: Spacing.three,
+  },
   clear: {
+    flex: 1,
     height: 44,
     borderRadius: 22,
     alignItems: "center",

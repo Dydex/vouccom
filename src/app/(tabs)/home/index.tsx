@@ -11,6 +11,11 @@ import {
   StyleSheet,
   View,
 } from "react-native";
+import { CartButton } from "@/components/cart-button";
+import {
+  BalanceEyeButton,
+  useBalanceText,
+} from "@/components/balance-visibility";
 import { Text } from "@/components/text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -27,7 +32,6 @@ import { useToast } from "@/components/toast";
 import { TopUpSheet } from "@/components/top-up-sheet";
 import { VerifyEmailBanner } from "@/components/verify-email-banner";
 import { WinClaimSheet } from "@/components/win-claim-sheet";
-import { formatNaira } from "@/constants/currency";
 import { FloatingTabBarHeight, Spacing } from "@/constants/theme";
 import { USER } from "@/data/user";
 import type { Entry } from "@/data/entries";
@@ -91,6 +95,7 @@ export default function HomeScreen() {
   const [detailsEntry, setDetailsEntry] = useState<Entry>();
   const [detailsOpen, setDetailsOpen] = useState(false);
   const balance = wallet.data && wallet.data.balanceKobo / 100;
+  const balanceText = useBalanceText(balance);
   const entriesQuery = useEntries();
   const myDraws = useMyDraws();
   const upcomingDraws = (myDraws.data ?? []).slice(0, DRAWS_SHOWN);
@@ -154,6 +159,10 @@ export default function HomeScreen() {
               tintColor={theme.search}
             />
           </Pressable>
+          <CartButton
+            backgroundColor={theme.greyButton}
+            tintColor={theme.text}
+          />
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={
@@ -190,11 +199,14 @@ export default function HomeScreen() {
 
         <View style={[styles.balanceCard, { backgroundColor: theme.brand }]}>
           <View>
-            <Text style={[styles.balanceLabel, { color: theme.onBrand }]}>
-              Available Balance
-            </Text>
+            <View style={styles.balanceLabelRow}>
+              <Text style={[styles.balanceLabel, { color: theme.onBrand }]}>
+                Available Balance
+              </Text>
+              <BalanceEyeButton color={theme.onBrand} size={14} />
+            </View>
             <Text style={[styles.balanceAmount, { color: theme.onBrand }]}>
-              {balance === undefined ? "..." : formatNaira(balance)}
+              {balanceText}
             </Text>
           </View>
           <Pressable
@@ -565,6 +577,11 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+  },
+  balanceLabelRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.two,
   },
   balanceLabel: {
     fontSize: 10,
